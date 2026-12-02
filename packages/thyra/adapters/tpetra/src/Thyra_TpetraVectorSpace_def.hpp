@@ -244,7 +244,16 @@ template <class Scalar, class LocalOrdinal, class GlobalOrdinal, class Node>
 RCP< const VectorSpaceBase<Scalar> >
 TpetraVectorSpace<Scalar,LocalOrdinal,GlobalOrdinal,Node>::clone() const
 {
-  return tpetraVectorSpace<Scalar>(tpetraMap_);
+  // Copy the already computed state rather than calling initialize() again:
+  // updateState() needs up to three global reductions on a distributed space,
+  // and clone() runs every time createMembers() gets a non-owning space (e.g.
+  // from MultiVectorBase::clone_mv()).  The map, comm and scalar product are
+  // shared; the caches behind createCachedMembersView() are not.
+  const RCP<this_t> vs(new this_t(*this));
+  vs->weakSelfPtr_ = vs.create_weak();
+  vs->tpetraDomainSpace_ = Teuchos::null;
+  vs->tpetraMV_ = Teuchos::null;
+  return vs;
 }
 
 template <class Scalar, class LocalOrdinal, class GlobalOrdinal, class Node>

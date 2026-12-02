@@ -476,10 +476,21 @@ void Xpetra::ThyraUtils<Scalar, LocalOrdinal, GlobalOrdinal, Node>::
         // access Thyra data
         RCP<MultiVector> xpSubBlock = bSourceVec->getMultiVector(bbb, true);  // use Thyra ordering
 
-        Teuchos::RCP<const ThyMultVecBase> thyXpSubBlock = toThyraMultiVector(xpSubBlock);
-
         // access Thyra data
         Teuchos::RCP<ThyMultVecBase> thySubBlock = prodTarget->getNonconstMultiVectorBlock(bbb);
+
+        // Copy Tpetra to Tpetra directly when possible: wrapping the source in a Thyra multivector builds new vector
+        // spaces, which costs global reductions on every call.
+        typedef Xpetra::TpetraMultiVector<Scalar, LocalOrdinal, GlobalOrdinal, Node> XpTpMultVec;
+        typedef Thyra::TpetraMultiVector<Scalar, LocalOrdinal, GlobalOrdinal, Node> ThyTpMultVec;
+        RCP<ThyTpMultVec> thyTpSubBlock     = rcp_dynamic_cast<ThyTpMultVec>(thySubBlock);
+        RCP<const XpTpMultVec> xpTpSubBlock = rcp_dynamic_cast<const XpTpMultVec>(xpSubBlock);
+        if (!thyTpSubBlock.is_null() && !xpTpSubBlock.is_null()) {
+          thyTpSubBlock->getTpetraMultiVector()->assign(*xpTpSubBlock->getTpetra_MultiVector());
+          continue;
+        }
+
+        Teuchos::RCP<const ThyMultVecBase> thyXpSubBlock = toThyraMultiVector(xpSubBlock);
         Thyra::assign(thySubBlock.ptr(), *thyXpSubBlock);
       }
     }
