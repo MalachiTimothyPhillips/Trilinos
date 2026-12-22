@@ -171,7 +171,9 @@ void RAPFactory<Scalar, LocalOrdinal, GlobalOrdinal, Node>::Build(Level& fineLev
       for (size_t i = 0; i < n; ++i) {
         for (size_t j = 0; j < n; ++j) {
           if (i == j) {
-            bAc->setMatrix(i, i, diag[i]);
+            // The subblock hierarchies' coarse operators can lack global constants (their RAP may skip them), and the
+            // blocked Ac's getGlobalNumEntries() needs them on every block, as for the coupling blocks below.
+            bAc->setMatrix(i, i, withGlobalConstants(diag[i]));
             continue;
           }
           auto Aij = bA->getMatrix(i, j);
